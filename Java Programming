@@ -1,0 +1,239 @@
+QUESTION:
+        Develop a console app to manage parking lots, spots, vehicles, tickets, payments, and exits.
+Class Requirements:
+          1. ParkingLot
+          2. ParkingSpot
+          3. Vehicle
+          4. Ticket
+          5. Tariff
+          6. Payment
+          7. ExitGate
+Business Rules:
+         1. Vehicles can enter only if a suitable spot is available.
+           2. Ticket records entry time, spot, and vehicle.
+           3. Fee is calculated using tariff and duration.
+           4. Payment required before exit; spot becomes available after exit.
+           5. Prevent double-allocation of the same spot.
+Console Interface Requirements:
+            • Configure Lot & Spots / Vehicle Entry (Issue Ticket) / Vehicle Exit (Calculate
+Fee & Pay) / Display Occupancy / Exit.
+Expected Output Behavior:
+           • Ticket issuance; fee breakdown; payment receipt; occupancy snapshot
+
+SOURCE CODE:
+
+   package javaprg;
+import java.util.*;
+
+// --------- Vehicle Class -------------
+class Vehicle {
+    private String vehicleNumber;
+    private String type;
+
+    public Vehicle(String vehicleNumber, String type) {
+        this.vehicleNumber = vehicleNumber;
+        this.type = type;
+    }
+
+    public String getVehicleNumber() { return vehicleNumber; }
+    public String getType() { return type; }
+}
+
+// ------ ParkingSpot Class --------
+class ParkingSpot {
+    private int spotId;
+    private boolean occupied;
+    private Vehicle vehicle;
+
+    public ParkingSpot(int spotId) {
+        this.spotId = spotId;
+        this.occupied = false;
+    }
+
+    public boolean isOccupied() { return occupied; }
+    public int getSpotId() { return spotId; }
+    public Vehicle getVehicle() { return vehicle; }
+
+    public boolean assignVehicle(Vehicle v) {
+        if (!occupied) {
+            this.vehicle = v;
+            this.occupied = true;
+            return true;
+        }
+        return false;
+    }
+
+    public void removeVehicle() {
+        this.vehicle = null;
+        this.occupied = false;
+    }
+}
+
+// ------------ Tariff Class -------------
+class Tariff {
+    private double ratePerHour;
+
+    public Tariff(double ratePerHour) {
+        this.ratePerHour = ratePerHour;
+    }
+
+    public double calculateFee(long durationHours) {
+        return ratePerHour * durationHours;
+    }
+}
+
+// ---------- Ticket Class ----------
+class Ticket {
+    private static int counter = 1;
+    private int ticketId;
+    private Vehicle vehicle;
+    private ParkingSpot spot;
+    private Date entryTime;
+
+    public Ticket(Vehicle v, ParkingSpot s) {
+        this.ticketId = counter++;
+        this.vehicle = v;
+        this.spot = s;
+        this.entryTime = new Date();
+    }
+
+    public int getTicketId() { return ticketId; }
+    public Vehicle getVehicle() { return vehicle; }
+    public ParkingSpot getSpot() { return spot; }
+    public Date getEntryTime() { return entryTime; }
+}
+
+// ------------ Payment Class -----------
+class Payment {
+    private double amount;
+    private boolean paid;
+
+    public Payment(double amount) {
+        this.amount = amount;
+        this.paid = false;
+    }
+
+    public void makePayment() {
+        this.paid = true;
+        System.out.println(" Payment of Rs." + amount + " successful.");
+    }
+
+    public boolean isPaid() { return paid; }
+}
+
+//------------ ExitGate Class -------------
+class ExitGate {
+    private Tariff tariff;
+
+    public ExitGate(Tariff tariff) {
+        this.tariff = tariff;
+    }
+
+    public double processExit(Ticket ticket) {
+        long duration = (new Date().getTime() - ticket.getEntryTime().getTime()) / (1000 * 60 * 60);
+        duration = (duration == 0) ? 1 : duration; // at least 1 hour charged
+        return tariff.calculateFee(duration);
+    }
+}
+
+//----------- ParkingLot Class --------------
+class ParkingLot {
+    private List<ParkingSpot> spots;
+    private Map<Integer, Ticket> activeTickets;
+    private ExitGate exitGate;
+
+    public ParkingLot(int capacity, Tariff tariff) {
+        spots = new ArrayList<>();
+        for (int i = 1; i <= capacity; i++) {
+            spots.add(new ParkingSpot(i));
+        }
+        activeTickets = new HashMap<>();
+        exitGate = new ExitGate(tariff);
+    }
+
+    // Vehicle Entry
+    public Ticket vehicleEntry(Vehicle v) {
+        for (ParkingSpot spot : spots) {
+            if (!spot.isOccupied()) {
+                spot.assignVehicle(v);
+                Ticket ticket = new Ticket(v, spot);
+                activeTickets.put(ticket.getTicketId(), ticket);
+                System.out.println(" Ticket issued: " + ticket.getTicketId() + " | Spot: " + spot.getSpotId());
+                return ticket;
+            }
+        }
+        System.out.println(" No available spots for vehicle " + v.getVehicleNumber());
+        return null;
+    }
+
+    // Vehicle Exit
+    public void vehicleExit(int ticketId) {
+        Ticket ticket = activeTickets.get(ticketId);
+        if (ticket == null) {
+            System.out.println("Invalid Ticket ID!");
+            return;
+        }
+        double fee = exitGate.processExit(ticket);
+        Payment payment = new Payment(fee);
+        payment.makePayment();
+        ticket.getSpot().removeVehicle();
+        activeTickets.remove(ticketId);
+        System.out.println("Vehicle " + ticket.getVehicle().getVehicleNumber() + " exited. Spot freed.");
+    }
+
+    // Display Occupancy
+    public void displayOccupancy() {
+        System.out.println("\n--- Parking Lot Occupancy ---");
+        for (ParkingSpot spot : spots) {
+            if (spot.isOccupied()) {
+                System.out.println("Spot " + spot.getSpotId() + " -> " + spot.getVehicle().getVehicleNumber());
+            } else {
+                System.out.println("Spot " + spot.getSpotId() + " -> EMPTY");
+            }
+        }
+    }
+}
+
+// -------------- Main App ----------------
+public class ParkingGarageApp {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        Tariff tariff = new Tariff(50.0); // Rs.50 per hour
+        ParkingLot lot = new ParkingLot(5, tariff);
+
+        while (true) {
+            System.out.println("\n=== Parking Garage Menu ===");
+            System.out.println("1. Vehicle Entry");
+            System.out.println("2. Vehicle Exit");
+            System.out.println("3. Display Occupancy");
+            System.out.println("4. Exit System");
+            System.out.print("Enter choice: ");
+            int choice = sc.nextInt();
+
+            switch (choice) {
+                case 1:
+                    System.out.print("Enter vehicle number: ");
+                    String num = sc.next();
+                    System.out.print("Enter type (Car/Bike): ");
+                    String type = sc.next();
+                    Vehicle v = new Vehicle(num, type);
+                    lot.vehicleEntry(v);
+                    break;
+                case 2:
+                    System.out.print("Enter Ticket ID: ");
+                    int tId = sc.nextInt();
+                    lot.vehicleExit(tId);
+                    break;
+                case 3:
+                    lot.displayOccupancy();
+                    break;
+                case 4:
+                    System.out.println("Exiting system...");
+                    sc.close();
+                    return;
+                default:
+                    System.out.println(" Invalid choice!");
+            }
+        }
+    }
+}
